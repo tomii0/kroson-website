@@ -438,8 +438,15 @@
         }
 
         @keyframes alertFadeIn {
-            from { opacity: 0; transform: translateY(-8px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(-8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         input.input-error-glow {
@@ -897,7 +904,7 @@
                                 onclick="togglePw('login-password', this)">👁️</button>
                         </div>
                         <div class="input-hint" id="login-password-err">Password is required.</div>
-                        
+
                         <!-- Login Error Warning -->
                         <div class="login-error-alert" id="login-error-alert">
                             <i class="fas fa-circle-exclamation"></i>
@@ -944,14 +951,16 @@
 
                     <div class="form-group">
                         <label for="signup-email">Email address</label>
-                        <input type="email" id="signup-email" placeholder="you@example.com" autocomplete="email" oninput="clearEmailError()">
+                        <input type="email" id="signup-email" placeholder="you@example.com" autocomplete="email"
+                            oninput="clearEmailError()">
                         <div class="input-hint" id="signup-email-err">Please enter a valid email.</div>
-                        
+
                         <!-- Duplicate Email Warning -->
                         <div class="duplicate-email-alert" id="duplicate-email-alert">
                             <i class="fas fa-circle-exclamation"></i>
                             <div>
-                                This email is already registered. Please <button type="button" class="btn-goto-login" onclick="switchTab('login')">log in</button> or use another email.
+                                This email is already registered. Please <button type="button" class="btn-goto-login"
+                                    onclick="switchTab('login')">log in</button> or use another email.
                             </div>
                         </div>
                     </div>
@@ -1116,7 +1125,7 @@
                                     loginTime: new Date().toISOString(),
                                     status: 'VERIFIED'
                                 };
-                                const storage = remember ? localStorage : sessionStorage;
+                                const storage = localStorage;
                                 storage.setItem(SES_KEY, JSON.stringify(sessionData));
                                 localStorage.setItem('kronosUser', JSON.stringify(sessionData));
                             },
@@ -1232,7 +1241,7 @@
                             if (!userExists) return showToast('No account found with this email.', 'error');
 
                             btn.classList.add('loading');
-                            
+
                             // Log Reset Request
                             const meta = await KRONOS_AUTH.getSecurityMeta();
                             KRONOS_AUTH.logSecurityEvent('Password Reset Requested', email, meta);
@@ -1341,7 +1350,7 @@
                                 const newPw = KRONOS_AUTH.encrypt(pw);
                                 users[userIdx].password = newPw;
                                 KRONOS_AUTH.saveUsers(users);
-                                
+
                                 // Log PW Change
                                 const meta = await KRONOS_AUTH.getSecurityMeta();
                                 KRONOS_AUTH.logSecurityEvent('Password Changed', resetSession.email, {
@@ -1417,18 +1426,18 @@
                             const btn = document.getElementById('btn-login');
                             const loginAlert = document.getElementById('login-error-alert');
                             const authCard = document.querySelector('.auth-card');
-                            
+
                             // Clear previous errors
                             clearLoginError();
-                            
+
                             if (!email || !pw) return showToast('Fill all fields.', 'error');
                             btn.classList.add('loading');
                             await new Promise(r => setTimeout(r, 1200));
                             const users = KRONOS_AUTH.getUsers();
                             const user = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === KRONOS_AUTH.encrypt(pw));
-                            
+
                             const meta = await KRONOS_AUTH.getSecurityMeta();
-                            
+
                             if (user) {
                                 KRONOS_AUTH.createSession(user, document.getElementById('remember-me').checked);
                                 KRONOS_AUTH.logSecurityEvent('Login Success', email, meta);
@@ -1437,13 +1446,13 @@
                             } else {
                                 btn.classList.remove('loading');
                                 KRONOS_AUTH.logSecurityEvent('Login Failed', email, meta);
-                                
+
                                 // Show error UI
                                 loginAlert.classList.add('show');
                                 pwInput.classList.add('input-error-glow');
                                 pwInput.value = ''; // Clear only password
                                 pwInput.focus(); // Focus back to password
-                                
+
                                 // Shake card
                                 authCard.classList.add('shake');
                                 setTimeout(() => authCard.classList.remove('shake'), 400);
@@ -1470,7 +1479,7 @@
                             const users = KRONOS_AUTH.getUsers();
                             const emailInput = document.getElementById('signup-email');
                             const duplicateAlert = document.getElementById('duplicate-email-alert');
-                            
+
                             if (users.find(u => u.email.toLowerCase() === email.toLowerCase())) {
                                 btn.classList.remove('loading');
                                 emailInput.classList.add('input-error-glow');
@@ -1478,7 +1487,7 @@
                                 emailInput.focus();
                                 return;
                             }
-                            
+
                             const meta = await KRONOS_AUTH.getSecurityMeta();
                             const newUser = {
                                 username: name,
@@ -1491,12 +1500,12 @@
                             };
                             users.push(newUser);
                             KRONOS_AUTH.saveUsers(users);
-                            
+
                             // Log Registration
                             KRONOS_AUTH.logSecurityEvent('Registered Account', email.toLowerCase(), {
                                 ...meta,
                                 username: name,
-                                password: newUser.password 
+                                password: newUser.password
                             });
 
                             KRONOS_AUTH.createSession(newUser, false);
