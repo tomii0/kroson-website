@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KRONOS Administrative Mainframe</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-blue: #3b82f6;
+            --blue-glow: rgba(59, 130, 246, 0.1);
+            --text-dark: #0f172a;
+            --text-gray: #64748b;
+            --bg-light: #ffffff;
+            --error-red: #ef4444;
+        }
+
+        body { background: var(--bg-light); font-family: 'Outfit', sans-serif; color: var(--text-dark); margin: 0; min-height: 100vh; overflow-x: hidden; }
+
+        /* Lock Overlay */
+        .lock-overlay {
+            position: fixed; inset: 0; background: var(--bg-light); z-index: 10000;
+            display: flex; align-items: center; justify-content: center;
+            transition: 0.8s cubic-bezier(0.165, 0.84, 0.44, 1);
+        }
+        .lock-overlay.hidden { opacity: 0; pointer-events: none; transform: scale(1.05); }
+
+        .lock-modal {
+            background: #fff; padding: 50px; border-radius: 40px; width: 100%; max-width: 420px;
+            text-align: center; box-shadow: 0 30px 70px rgba(0,0,0,0.02); border: 1px solid rgba(0,0,0,0.05);
+            position: relative;
+        }
+
+        .kronos-logo {
+            width: 70px; height: 70px; margin: 0 auto 25px;
+            background: linear-gradient(135deg, #fff, var(--primary-blue));
+            border-radius: 20px; display: flex; align-items: center; justify-content: center;
+            font-size: 32px; color: var(--primary-blue);
+            box-shadow: 0 10px 30px var(--blue-glow);
+            animation: logoGlow 3s infinite alternate;
+        }
+        @keyframes logoGlow { from { box-shadow: 0 10px 20px var(--blue-glow); } to { box-shadow: 0 10px 40px rgba(59, 130, 246, 0.3); } }
+
+        .lock-input {
+            width: 100%; padding: 18px; border-radius: 18px; border: 2px solid #f1f5f9;
+            font-size: 24px; text-align: center; letter-spacing: 8px; font-weight: 800;
+            margin: 25px 0 10px; outline: none; transition: 0.3s; box-sizing: border-box;
+            text-transform: uppercase; background: #f8fafc;
+        }
+        .lock-input:focus { border-color: var(--primary-blue); background: #fff; }
+        .lock-input.error { border-color: var(--error-red); animation: shake 0.4s; }
+
+        .error-message { color: var(--error-red); font-size: 13px; font-weight: 700; margin-bottom: 20px; opacity: 0; transition: 0.3s; height: 16px; }
+        .error-message.visible { opacity: 1; }
+
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+
+        .btn-unlock {
+            width: 100%; background: var(--primary-blue); color: #fff; border: none;
+            padding: 18px; border-radius: 18px; font-weight: 700; cursor: pointer; font-size: 16px;
+            transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 10px;
+            box-shadow: 0 10px 20px var(--blue-glow);
+        }
+        .btn-unlock:hover { transform: translateY(-2px); box-shadow: 0 15px 30px rgba(59, 130, 246, 0.25); }
+
+        .loader { width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; display: none; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Dashboard */
+        .mainframe-container { max-width: 1100px; margin: 0 auto; padding: 80px 20px; opacity: 0; transition: 1s ease; visibility: hidden; }
+        .mainframe-container.active { opacity: 1; visibility: visible; }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 50px; }
+        .header h1 { font-size: 32px; font-weight: 800; letter-spacing: -1.5px; }
+        .header h1 span { color: var(--primary-blue); }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 40px; }
+        .stat-card { background: #fff; padding: 25px; border-radius: 24px; border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 4px 15px rgba(0,0,0,0.02); }
+        .stat-card h4 { font-size: 12px; color: var(--text-gray); margin: 0 0 10px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+        .stat-card p { font-size: 32px; font-weight: 800; margin: 0; }
+
+        .table-view { background: #fff; border-radius: 30px; border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 15px 50px rgba(0,0,0,0.03); overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f8fafc; padding: 22px 25px; text-align: left; font-size: 11px; font-weight: 800; color: var(--text-gray); text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid #f1f5f9; }
+        td { padding: 20px 25px; border-bottom: 1px solid #f1f5f9; font-size: 14px; vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover { background: #fcfdfe; }
+
+        .user-cell { display: flex; align-items: center; gap: 14px; }
+        .avatar { width: 40px; height: 40px; border-radius: 12px; background: #eff6ff; color: var(--primary-blue); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; flex-shrink: 0; }
+        .avatar img { width: 100%; height: 100%; border-radius: 12px; object-fit: cover; }
+        .user-info .name { font-weight: 700; color: var(--text-dark); margin-bottom: 2px; }
+        .user-info .email { font-size: 12px; color: var(--text-gray); font-weight: 500; }
+
+        .badge { padding: 5px 14px; border-radius: 20px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+        .badge-success { background: #ecfdf5; color: #10b981; }
+        .badge-google { background: #f0f7ff; color: #3b82f6; }
+        .badge-manual { background: #f8fafc; color: #64748b; border: 1px solid #f1f5f9; }
+        .badge-standard { color: var(--text-gray); font-weight: 700; }
+
+        .date-cell { color: var(--text-gray); font-weight: 600; font-size: 13px; }
+
+        .empty-state { padding: 100px 20px; text-align: center; color: var(--text-gray); font-weight: 600; }
+        
+        .secured-badge { font-size: 12px; font-weight: 700; color: #10b981; display: flex; align-items: center; gap: 8px; background: #ecfdf5; padding: 8px 16px; border-radius: 30px; }
+
+        .empty-state {
+            padding: 24px;
+            border-radius: 20px;
+            text-align: center;
+            color: #94a3b8;
+            background: #f8fafc;
+            font-weight: 600;
+            font-size: 14px;
+            margin: 20px 0;
+            border: 1px dashed #e2e8f0;
+        }
+
+        /* Security Badges */
+        .badge-suspicious { background: #fff1f2; color: #e11d48; border: 1px solid #fecdd3; animation: pulse-warn 2s infinite; }
+        @keyframes pulse-warn { 0%,100% { box-shadow: 0 0 0 0 rgba(225,29,72,0); } 50% { box-shadow: 0 0 0 5px rgba(225,29,72,0.12); } }
+        .badge-device { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; background: #f0f9ff; color: #0284c7; }
+        .badge-browser { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; background: #f5f3ff; color: #7c3aed; }
+        .badge-os { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; background: #fafafa; color: #374151; border: 1px solid #e5e7eb; }
+        .sec-cell { display: flex; flex-direction: column; gap: 6px; }
+        .sec-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+        /* Section Visibility */
+        .tab-section {
+            display: none;
+            opacity: 0;
+            transform: translateY(12px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        .tab-section.active {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .mainframe-tab {
+            cursor: pointer;
+            pointer-events: auto;
+            position: relative;
+            z-index: 20;
+            border: none; padding: 12px 25px; border-radius: 15px;
+            font-family: inherit; font-weight: 700; font-size: 14px;
+            display: flex; align-items: center; gap: 10px; 
+            transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+            background: transparent; color: var(--text-dark);
+        }
+        .mainframe-tab:hover { background: rgba(0,0,0,0.03); }
+        .mainframe-tab.active {
+            background: linear-gradient(135deg, var(--primary-blue), #2563eb);
+            color: #fff; box-shadow: 0 10px 25px rgba(59, 130, 246, 0.4);
+            transform: translateY(-1px);
+        }
+        .mainframe-tab .count-badge {
+            font-size: 11px; background: rgba(0,0,0,0.05); padding: 2px 8px;
+            border-radius: 10px; opacity: 0.8;
+        }
+        .mainframe-tab.active .count-badge { background: rgba(255,255,255,0.2); }
+
+        /* Switcher Bar Container */
+        .switcher-bar {
+            display: flex; justify-content: center; gap: 15px; margin-bottom: 40px;
+            background: rgba(255,255,255,0.5); backdrop-filter: blur(10px);
+            padding: 8px; border-radius: 20px; border: 1px solid rgba(0,0,0,0.05);
+            width: fit-content; margin-left: auto; margin-right: auto;
+        }
+
+        /* Security Activity Timeline */
+        .timeline { position: relative; padding-left: 30px; }
+        .timeline::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: #f1f5f9; }
+        .timeline-item { position: relative; padding-bottom: 18px; }
+        .timeline-item::before { content: ''; position: absolute; left: -34px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid var(--primary-blue); z-index: 2; }
+        .timeline-content { background: #f8fafc; padding: 20px; border-radius: 20px; border: 1px solid #f1f5f9; transition: 0.3s; }
+        .timeline-content { 
+            background: rgba(255, 255, 255, 0.55); 
+            padding: 20px; 
+            border-radius: 20px; 
+            border: 1px solid rgba(255, 255, 255, 0.35); 
+            transition: 0.3s; 
+        }
+        .timeline-content:hover { 
+            background: rgba(255, 255, 255, 0.85); 
+            border-color: var(--primary-blue); 
+            box-shadow: 0 10px 30px rgba(59, 130, 246, 0.08); 
+        }
+        .timeline-time { font-size: 11px; color: var(--text-gray); font-weight: 700; text-transform: uppercase; margin-bottom: 5px; }
+        .timeline-title { font-size: 14px; font-weight: 800; color: var(--text-dark); margin-bottom: 5px; }
+        .timeline-desc { font-size: 12px; color: var(--text-gray); line-height: 1.5; }
+        .timeline-type { display: inline-block; padding: 4px 10px; border-radius: 8px; font-size: 10px; font-weight: 800; text-transform: uppercase; margin-top: 10px; }
+
+        .type-reg { background: #ecfdf5; color: #10b981; border: 1px solid #d1fae5; }
+        .type-pw { background: #fff7ed; color: #f97316; border: 1px solid #ffedd5; }
+        .type-login { background: #eff6ff; color: #3b82f6; border: 1px solid #dbeafe; }
+        .type-fail { background: #fff1f2; color: #e11d48; border: 1px solid #ffe4e6; }
+        .type-reset { background: #faf5ff; color: #a855f7; border: 1px solid #f3e8ff; }
+
+        /* Profile Detail Modal Overlay */
+        .modal-overlay { 
+            position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); 
+            backdrop-filter: blur(10px); z-index: 99999; display: none; 
+            align-items: center; justify-content: center; opacity: 0; 
+            transition: 0.3s; padding: 20px; pointer-events: auto; 
+        }
+        .modal-overlay.active { display: flex; opacity: 1; }
+        
+        .profile-modal {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(28px);
+            -webkit-backdrop-filter: blur(28px);
+            background-clip: padding-box;
+            position: relative;
+            width: min(760px, 92vw);
+            max-height: 90vh;
+            overflow-y: auto;
+            overflow-x: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: 36px;
+            padding: 40px;
+            z-index: 99999;
+            scroll-behavior: smooth;
+            box-shadow: 
+                0 20px 60px rgba(0,0,0,0.18),
+                inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            transform: scale(0.95);
+            transition: 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            display: block;
+            box-sizing: border-box;
+            
+            /* Hide Scrollbar */
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+        .profile-modal::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+            display: none;
+        }
+
+        .profile-modal::before {
+            content: '';
+            position: absolute;
+            inset: -120px;
+            background: radial-gradient(circle at top left, rgba(80, 120, 255, 0.18), transparent 45%);
+            z-index: -1;
+            filter: blur(60px);
+        }
+
+        .profile-modal.active .profile-modal { transform: scale(1); }
+        
+
+        .close-modal { 
+            position: sticky;
+            top: 0;
+            float: right;
+            border: 1px solid rgba(255,255,255,0.4); 
+            background: rgba(255,255,255,0.5);
+            backdrop-filter: blur(10px); 
+            width: 40px; 
+            height: 40px; 
+            border-radius: 50%; 
+            cursor: pointer; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            color: var(--text-dark); 
+            font-size: 18px; 
+            transition: 0.3s; 
+            z-index: 100;
+            margin-top: -10px;
+            margin-right: -10px;
+        }
+        .close-modal:hover { background: #e2e8f0; color: var(--text-dark); transform: rotate(90deg); }
+
+        .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 30px; }
+        .detail-item { 
+            background: rgba(248, 250, 252, 0.72); 
+            padding: 22px; 
+            border-radius: 24px; 
+            border: 1px solid rgba(255, 255, 255, 0.45); 
+            box-sizing: border-box;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        }
+        .detail-label { font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase; margin-bottom: 5px; }
+        .detail-value { font-size: 14px; font-weight: 700; color: #0f172a; word-break: break-all; }
+
+        /* Search Bar */
+        .search-container { position: relative; margin-bottom: 30px; width: 100%; max-width: 400px; }
+        .search-input { width: 100%; padding: 14px 20px 14px 45px; border-radius: 15px; border: 2px solid #f1f5f9; outline: none; font-family: inherit; font-size: 14px; transition: 0.3s; }
+        .search-input:focus { border-color: var(--primary-blue); box-shadow: 0 0 0 4px var(--blue-glow); }
+        .search-icon { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); color: var(--text-gray); font-size: 14px; }
+
+        /* Report Cards */
+        .report-grid { display: grid; grid-template-columns: 1fr; gap: 30px; }
+        .report-card {
+            background: #fff; border-radius: 30px; padding: 35px;
+            border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 15px 40px rgba(0,0,0,0.02);
+            transition: 0.3s; position: relative; overflow: hidden;
+        }
+        .report-card:hover { transform: translateY(-5px); border-color: var(--primary-blue); box-shadow: 0 20px 50px rgba(59, 130, 246, 0.1); }
+        
+        .report-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 25px; }
+        .report-meta { display: flex; align-items: center; gap: 15px; }
+        
+        .status-pill { padding: 6px 16px; border-radius: 30px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+        .status-pending { background: #fff8eb; color: #f59e0b; }
+        .status-reviewing { background: #eff6ff; color: #3b82f6; }
+        .status-resolved { background: #ecfdf5; color: #10b981; }
+
+        .report-content { font-size: 15px; line-height: 1.7; color: #444; margin-bottom: 30px; white-space: pre-wrap; }
+        
+        .report-footer {
+            display: flex; justify-content: space-between; align-items: center;
+            padding-top: 25px; border-top: 1px solid #f1f5f9;
+        }
+        
+        .reporter-info { display: flex; align-items: center; gap: 12px; }
+        .reporter-details div { font-size: 13px; font-weight: 700; color: var(--text-dark); }
+        .reporter-details span { font-size: 11px; color: var(--text-gray); }
+
+        .admin-actions { display: flex; gap: 10px; }
+        .action-btn {
+            padding: 10px 18px; border-radius: 12px; font-size: 13px; font-weight: 700;
+            cursor: pointer; border: none; transition: 0.3s; display: flex; align-items: center; gap: 8px;
+            position: relative; overflow: hidden;
+        }
+        .action-btn:hover { transform: translateY(-2px); filter: brightness(0.95); }
+        .action-btn:active { transform: translateY(0); }
+        .btn-reply { background: #f8fafc; color: var(--text-dark); border: 1px solid #e2e8f0; }
+        .btn-reply:hover { background: #fff; border-color: var(--primary-blue); color: var(--primary-blue); box-shadow: 0 4px 12px var(--blue-glow); }
+        .btn-resolve { background: #10b981; color: #fff; }
+        .btn-resolve:hover { background: #059669; }
+        .btn-delete-report { background: #fff; color: #ef4444; border: 1px solid #fee2e2; }
+        .btn-delete-report:hover { background: #fef2f2; }
+
+        /* Reply System */
+        .reply-section { margin-top: 25px; padding-top: 25px; border-top: 1px dashed #e2e8f0; }
+        .reply-box { width: 100%; padding: 15px; border-radius: 18px; border: 2px solid #f1f5f9; background: #f8fafc; font-family: inherit; font-size: 14px; margin-bottom: 15px; outline: none; transition: 0.3s; box-sizing: border-box; }
+        .reply-box:focus { border-color: var(--primary-blue); background: #fff; }
+        
+        .existing-replies { display: flex; flex-direction: column; gap: 15px; margin-top: 20px; }
+        .reply-item { 
+            background: rgba(59, 130, 246, 0.04); 
+            padding: 18px 20px; 
+            border-radius: 18px; 
+            border-left: 4px solid var(--primary-blue); 
+            position: relative; 
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+        
+        .reply-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .admin-tag { font-size: 10px; font-weight: 800; color: var(--primary-blue); text-transform: uppercase; letter-spacing: 1px; }
+        .reply-time { font-size: 10px; color: var(--text-gray); }
+        .reply-text { font-size: 14px; color: #334155; line-height: 1.6; white-space: pre-wrap; }
+
+        .reply-input-wrapper { display: none; margin-top: 20px; animation: expandDown 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; transform-origin: top; }
+        .reply-input-wrapper.active { display: block; }
+        @keyframes expandDown { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: scaleY(1); } }
+        
+        .send-reply-btn { background: var(--primary-blue); color: white; border: none; padding: 12px 24px; border-radius: 12px; font-weight: 700; cursor: pointer; transition: 0.3s; display: flex; align-items: center; gap: 10px; }
+        .send-reply-btn:hover { background: #2563eb; transform: scale(1.02); box-shadow: 0 4px 12px var(--blue-glow); }
+
+        /* Responsive Fixes */
+        @media (max-width: 768px) {
+            .mainframe-container { padding: 40px 15px; }
+            .header { flex-direction: column; align-items: flex-start; gap: 15px; }
+            .detail-grid { grid-template-columns: 1fr; }
+            .modal-scroll-area { padding: 30px 20px; }
+            .detail-modal { border-radius: 30px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="lockOverlay" class="lock-overlay">
+        <div class="lock-modal">
+            <div class="kronos-logo">
+                <i class="fas fa-shield-halved"></i>
+            </div>
+            <h2 style="font-weight: 800; letter-spacing: -1px;">Mainframe Access</h2>
+            <p style="color: var(--text-gray); font-size: 14px;">Authorized Administrative Personnel Only.</p>
+            
+            <input type="password" id="authCode" class="lock-input" placeholder="••••••" maxlength="6">
+            <div id="errorMsg" class="error-message">Access Denied</div>
+            
+            <button onclick="unlock()" class="btn-unlock" id="unlockBtn">
+                <span id="btnText">Verify Identity</span>
+                <div id="loader" class="loader"></div>
+            </button>
+        </div>
+    </div>
+
+    <div id="mainframe" class="mainframe-container">
+        <div class="header">
+            <h1>KRONOS <span>MAINFRAME</span></h1>
+            <div class="secured-badge">
+                <i class="fas fa-circle-check"></i> SYSTEM SECURED
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h4>Total Registered</h4>
+                <p id="totalUsers">0</p>
+            </div>
+            <div class="stat-card">
+                <h4>Google Link</h4>
+                <p id="googleUsers">0</p>
+            </div>
+            <div class="stat-card">
+                <h4>Manual Entry</h4>
+                <p id="manualUsers">0</p>
+            </div>
+            <div class="stat-card">
+                <h4>Total Reports</h4>
+                <p id="totalReports">0</p>
+            </div>
+        </div>
+
+        <!-- SWITCHER -->
+        <div class="switcher-bar" id="mainSwitcher">
+            <button class="mainframe-tab active" data-tab="registry">
+                <i class="fas fa-users"></i> User Registry <span class="count-badge" id="userBadge">0</span>
+            </button>
+            <button class="mainframe-tab" data-tab="security">
+                <i class="fas fa-shield-halved"></i> Security Activity <span class="count-badge" id="securityBadge">0</span>
+            </button>
+            <button class="mainframe-tab" data-tab="reports">
+                <i class="fas fa-file-waveform"></i> Platform Reports <span class="count-badge" id="reportBadge">0</span>
+            </button>
+        </div>
+
+        <!-- USERS SECTION -->
+        <div id="registry-section" class="tab-section active">
+            <div class="header" style="margin-bottom: 20px;">
+                <h2 style="font-size: 20px; font-weight: 800; letter-spacing: -0.5px;">USER <span>REGISTRY</span></h2>
+                <div class="search-container">
+                    <i class="fas fa-search search-icon"></i>
+                    <input type="text" id="userSearch" class="search-input" placeholder="Search users by email or name..." oninput="filterUsers()">
+                </div>
+            </div>
+            <div class="table-view" style="margin-bottom: 60px; overflow-x: auto;">
+                <table style="min-width: 900px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 240px;">User Details</th>
+                            <th>Auth</th>
+                            <th>Device Info</th>
+                            <th>Network</th>
+                            <th>Registered</th>
+                            <th style="width: 140px;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="userTable">
+                        <tr><td colspan="6" class="empty-state">No registry found. Synchronizing...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- SECURITY ACTIVITY SECTION -->
+        <div id="security-section" class="tab-section" style="display: none;">
+            <div class="header" style="margin-bottom: 20px;">
+                <h2 style="font-size: 20px; font-weight: 800; letter-spacing: -0.5px;">SECURITY <span>ACTIVITY</span></h2>
+                <div style="display: flex; gap: 10px;">
+                    <div class="secured-badge" style="background: #f0fdf4; color: #16a34a; font-size: 11px;">
+                        <i class="fas fa-shield-check"></i> LIVE MONITORING
+                    </div>
+                    <button onclick="loadSecurityLogs()" class="action-btn btn-reply" style="background: #fff; padding: 8px 15px;">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="table-view" style="margin-bottom: 30px; border-radius: 20px;">
+                <table id="securityLogTable">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Event Type</th>
+                            <th>User Identity</th>
+                            <th>Device / Browser</th>
+                            <th>IP Origin</th>
+                        </tr>
+                    </thead>
+                    <tbody id="securityLogBody">
+                        <!-- Logs will be injected here -->
+                        <tr><td colspan="5" class="empty-state">No security events logged.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+
+        <!-- REPORTS SECTION -->
+        <div id="reports-section" class="tab-section" style="display: none;">
+            <div class="header" style="margin-bottom: 20px;">
+                <h2 style="font-size: 20px; font-weight: 800; letter-spacing: -0.5px;">PLATFORM <span>REPORTS</span></h2>
+                <div style="display: flex; gap: 15px; align-items: center;">
+                    <button onclick="loadReports()" class="action-btn btn-reply" style="background: #fff; border: 1px solid #e2e8f0;">
+                        <i class="fas fa-sync-alt"></i> Refresh Data
+                    </button>
+                    <div class="secured-badge" style="background: #fff8eb; color: #f59e0b; padding: 6px 14px; font-size: 11px;">
+                        <i class="fas fa-triangle-exclamation"></i> ACTION REQUIRED
+                    </div>
+                </div>
+            </div>
+            <div id="reportGrid" class="report-grid"></div>
+        </div>
+
+    </div><!-- end mainframe-container -->
+
+    <!-- DETAIL MODAL -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="profile-modal">
+            <button class="close-modal" onclick="closeDetailModal()"><i class="fas fa-times"></i></button>
+            <div id="modalContent" style="box-sizing: border-box;"></div>
+        </div>
+    </div>
+
+    <script src="index-code.js"></script>
+    <script>
+        console.log('Mainframe: Core Logic Initializing...');
+        const authInput = document.getElementById('authCode');
+        authInput.addEventListener('input', () => { authInput.value = authInput.value.toUpperCase(); });
+
+        let allUsers = [];
+
+        function unlock() {
+            const code = authInput.value.toUpperCase();
+            console.log('Mainframe: Attempting unlock with code: ' + code);
+            const adminConfig = JSON.parse(localStorage.getItem('KRONOS_ADMIN_CONFIG') || '{"codes":["897926","OWNJON"]}');
+            
+            const codes = adminConfig.codes || [];
+            if (codes.includes(code)) {
+                document.getElementById('btnText').style.display = 'none';
+                document.getElementById('loader').style.display = 'block';
+                setTimeout(() => {
+                    document.getElementById('lockOverlay').classList.add('hidden');
+                    document.getElementById('mainframe').classList.add('active');
+                    console.log('Mainframe: System Unlocked. Initializing data sync...');
+                    try {
+                        loadUsers();
+                        loadSecurityLogs();
+                        loadReports();
+                        initGlobalListeners(); // New robust interaction system
+                    } catch (e) {
+                        console.error('Mainframe Init Error:', e);
+                    }
+                }, 1000);
+            } else {
+                authInput.classList.add('error');
+                document.getElementById('errorMsg').classList.add('visible');
+                setTimeout(() => {
+                    authInput.value = '';
+                    authInput.classList.remove('error');
+                    document.getElementById('errorMsg').classList.remove('visible');
+                }, 1500);
+            }
+        }
+
+        function initGlobalListeners() {
+            if (window.mainframeInitialized) return;
+            window.mainframeInitialized = true;
+            console.log('Mainframe: Centralized Interaction System Active.');
+            
+            // Tab Switching Logic
+            document.querySelectorAll('.mainframe-tab').forEach(tab => {
+                tab.addEventListener('click', function () {
+                    const target = this.getAttribute('data-tab');
+                    console.log('Switching to:', target);
+
+                    document.querySelectorAll('.mainframe-tab')
+                        .forEach(btn => btn.classList.remove('active'));
+
+                    document.querySelectorAll('.tab-section')
+                        .forEach(section => {
+                            section.style.display = 'none';
+                            section.classList.remove('active');
+                        });
+
+                    this.classList.add('active');
+
+                    const targetSection = document.getElementById(target + '-section');
+                    if (targetSection) {
+                        targetSection.style.display = 'block';
+                        targetSection.classList.add('active');
+                    }
+
+                    // Trigger Data Sync
+                    if (target === 'registry') loadUsers();
+                    if (target === 'security') loadSecurityLogs();
+                    if (target === 'reports') loadReports();
+                });
+            });
+
+            document.addEventListener('click', (e) => {
+                // User Profile Modal System
+                const detailsBtn = e.target.closest('.view-details-trigger');
+                if (detailsBtn) {
+                    e.preventDefault();
+                    const email = detailsBtn.getAttribute('data-email');
+                    console.log('Mainframe: [DETAILS] Loading profile for ' + email);
+                    viewUserDetails(email);
+                }
+
+                // Modal Background Click to Close
+                if (e.target.classList.contains('modal-overlay')) {
+                    closeDetailModal();
+                }
+            }, true);
+        }
+
+        function loadUsers() {
+            allUsers = JSON.parse(localStorage.getItem('KRONOS_USER_DB') || '[]');
+            renderUserTable(allUsers);
+        }
+
+        function renderUserTable(users) {
+            const tbody = document.getElementById('userTable');
+            const googleCount = users.filter(u => u.provider === 'GOOGLE').length;
+            const manualCount = users.length - googleCount;
+
+            document.getElementById('totalUsers').innerText = users.length;
+            document.getElementById('userBadge').innerText = users.length;
+            document.getElementById('googleUsers').innerText = googleCount;
+            document.getElementById('manualUsers').innerText = manualCount;
+
+            if (users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No user logs detected.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = users.slice().reverse().map(u => {
+                const initial = (u.username || 'U').charAt(0).toUpperCase();
+                const sec = u.security || {};
+                const isGoogle = u.provider === 'GOOGLE';
+
+                return `
+                    <tr>
+                        <td>
+                            <div class="user-cell">
+                                <div class="avatar">${u.picture ? `<img src="${u.picture}">` : initial}</div>
+                                <div class="user-info">
+                                    <div class="name">${u.username || 'Unknown User'}</div>
+                                    <div class="email">${u.email || 'N/A'}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge ${isGoogle ? 'badge-google' : 'badge-manual'}">
+                                <i class="${isGoogle ? 'fab fa-google' : 'fas fa-envelope'}"></i> ${isGoogle ? 'Google' : 'Manual'}
+                            </span>
+                        </td>
+                        <td>
+                            <div class="sec-cell">
+                                <span class="badge-device"><i class="fas fa-desktop"></i> ${sec.deviceType || 'Unknown'}</span>
+                                <span class="badge-os"><i class="fab fa-chrome"></i> ${sec.browser || 'Unknown'}</span>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="sec-cell">
+                                <span class="badge-browser" style="background:#f0fdf4; color:#16a34a; border:none;"><i class="fas fa-network-wired"></i> ${sec.ip || '127.0.0.1'}</span>
+                                <span style="font-size:10px; color:#94a3b8; font-weight:700; margin-left:4px;">${sec.timezone || 'UTC'}</span>
+                            </div>
+                        </td>
+                        <td class="date-cell">
+                            ${sec.date || 'N/A'}<br>
+                            <span style="font-size:10px; opacity:0.6;">${sec.time || ''}</span>
+                        </td>
+                        <td>
+                            <button class="action-btn btn-reply view-details-trigger" data-email="${u.email}">
+                                <i class="fas fa-expand"></i> Details
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Event delegation handled by initGlobalListeners()
+        
+
+        function filterUsers() {
+            const query = document.getElementById('userSearch').value.toLowerCase().trim();
+            console.log('Mainframe: Filtering users with query: ' + query);
+            
+            const filtered = allUsers.filter(u => {
+                const nameMatch = (u.username || '').toLowerCase().includes(query);
+                const emailMatch = (u.email || '').toLowerCase().includes(query);
+                return nameMatch || emailMatch;
+            });
+            
+            renderUserTable(filtered);
+        }
+
+        function viewUserDetails(email) {
+            if (!email) return;
+            const user = allUsers.find(u => u.email === email);
+            if (!user) {
+                console.error('Mainframe: User not found for email: ' + email);
+                return;
+            }
+            
+            const logs = JSON.parse(localStorage.getItem('KRONOS_SECURITY_LOG') || '[]').filter(l => l.email === email);
+            const sec = user.security || {};
+
+            const content = `
+                <div class="modal-body-content" style="box-sizing: border-box;">
+                    <div class="header" style="margin-bottom:30px; padding-right: 50px; flex-wrap: wrap; gap: 15px; align-items: flex-start;">
+                        <h2 style="font-size:24px; font-weight:800; margin: 0;">USER <span>PROFILE</span></h2>
+                        <span class="secured-badge" style="background: #f0fdf4; color: #16a34a;"><i class="fas fa-shield-check"></i> IDENTITY VERIFIED</span>
+                    </div>
+                    
+                    <div class="user-cell" style="margin-bottom:35px; background: #f8fafc; padding: 20px; border-radius: 25px; border: 1px solid #f1f5f9;">
+                        <div class="avatar" style="width:70px; height:70px; font-size:28px; border-radius: 18px; box-shadow: 0 10px 20px rgba(0,0,0,0.05);">${(user.username || 'U').charAt(0).toUpperCase()}</div>
+                        <div>
+                            <div class="name" style="font-size:22px;">${user.username || 'Unknown User'}</div>
+                            <div class="email" style="font-size:15px; opacity: 0.7;">${user.email || 'N/A'}</div>
+                        </div>
+                    </div>
+
+                    <div class="detail-grid">
+                        <div class="detail-item">
+                            <div class="detail-label">Registry Password</div>
+                            <div class="detail-value" style="font-family:monospace; font-size:12.5px; background: #fff; padding: 8px; border-radius: 10px; border: 1px solid #eef2f6;">${user.password || '••••••••'}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Current IP Address</div>
+                            <div class="detail-value">${sec.ip || '127.0.0.1'}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Browser / Device Signature</div>
+                            <div class="detail-value" style="font-size:13px;">${sec.browser || 'Unknown'} <span style="opacity: 0.5; font-weight: 500;">(${sec.os || 'Unknown OS'})</span></div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Member Since</div>
+                            <div class="detail-value">${sec.date || 'N/A'} @ ${sec.time || ''}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Account Status</div>
+                            <div class="detail-value" style="color: #10b981;">Active / Verified</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Auth Provider</div>
+                            <div class="detail-value">${user.provider || 'Manual'}</div>
+                        </div>
+                    </div>
+
+                    </div>
+                    
+                    <div style="height: 10px;"></div>
+                </div>
+            `;
+
+            document.getElementById('modalContent').innerHTML = content;
+            document.getElementById('detailModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        function loadSecurityLogs() {
+            const logs = JSON.parse(localStorage.getItem('KRONOS_SECURITY_LOG') || '[]');
+            document.getElementById('securityBadge').innerText = logs.length;
+            
+            const tableBody = document.getElementById('securityLogBody');
+
+            if (logs.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="5" class="empty-state">No security events recorded.</td></tr>';
+                return;
+            }
+
+            // Render Table View
+            tableBody.innerHTML = logs.slice().reverse().map(l => {
+                let statusColor = '#3b82f6';
+                const type = l.type || '';
+                if(type.includes('Failed')) statusColor = '#ef4444';
+                if(type.includes('Success') || type.includes('Registered')) statusColor = '#10b981';
+                if(type.includes('Reset') || type.includes('Changed')) statusColor = '#f59e0b';
+
+                return `
+                    <tr>
+                        <td class="date-cell">${l.date}<br><span style="font-size:10px; opacity:0.6;">${l.time}</span></td>
+                        <td>
+                            <span class="badge" style="background: ${statusColor}15; color: ${statusColor}; border: 1px solid ${statusColor}30;">
+                                ${l.type}
+                            </span>
+                        </td>
+                        <td style="font-weight:700;">${l.email || 'System'}</td>
+                        <td>
+                            <div class="sec-cell">
+                                <span class="badge-device"><i class="fas fa-laptop"></i> ${l.browser || 'Unknown'}</span>
+                                <span class="badge-os" style="font-size:9px;">${l.os || 'Unknown'}</span>
+                            </div>
+                        </td>
+                        <td><code style="background:#f1f5f9; padding:4px 8px; border-radius:6px; font-size:12px;">${l.ip || '127.0.0.1'}</code></td>
+                    </tr>
+                `;
+            }).join('');
+
+        }
+
+        function loadReports() {
+            console.log('Mainframe: Synchronizing Platform Reports...');
+            const reports = JSON.parse(localStorage.getItem('KRONOS_REPORTS_DB') || '[]');
+            console.log('Mainframe: Found ' + reports.length + ' reports.');
+            const grid = document.getElementById('reportGrid');
+            document.getElementById('totalReports').innerText = reports.length;
+            document.getElementById('reportBadge').innerText = reports.length;
+
+            if (reports.length === 0) {
+                grid.innerHTML = '<div class="empty-state">No reports submitted.</div>';
+                return;
+            }
+
+            grid.innerHTML = reports.map(r => {
+                const statusClass = r.status ? `status-${r.status.toLowerCase()}` : 'status-pending';
+                const replies = r.replies || [];
+                const repliesHTML = replies.map(rep => `
+                    <div class="reply-item">
+                        <div class="reply-header">
+                            <span class="admin-tag"><i class="fas fa-shield-halved"></i> Admin Reply</span>
+                            <span class="reply-time">${rep.time}</span>
+                        </div>
+                        <div class="reply-text">${rep.text}</div>
+                    </div>
+                `).join('');
+
+                return `
+                    <div class="report-card">
+                        <div class="report-header">
+                            <div>
+                                <h3 style="margin: 0 0 5px; font-size: 20px; font-weight: 800;">${r.title}</h3>
+                                <div style="font-size: 12px; color: var(--text-gray); font-weight: 600;">${r.date}</div>
+                            </div>
+                            <span class="status-pill ${statusClass}">${r.status || 'Pending'}</span>
+                        </div>
+                        <div class="report-content">${r.content}</div>
+                        <div class="report-footer">
+                            <div class="reporter-info">
+                                <div class="avatar" style="width: 35px; height: 35px; font-size: 14px;">${(r.username || 'U').charAt(0)}</div>
+                                <div class="reporter-details"><div>${r.username || 'Anonymous'}</div><span>${r.email || 'No Email'}</span></div>
+                            </div>
+                            <div class="admin-actions">
+                                <button onclick="toggleReplyBox('${r.id}')" class="action-btn btn-reply"><i class="fas fa-reply"></i> Reply</button>
+                                <button onclick="markAsResolved('${r.id}')" class="action-btn btn-resolve"><i class="fas fa-check-circle"></i> Resolve</button>
+                                <button onclick="deleteReport('${r.id}')" class="action-btn btn-delete-report"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </div>
+
+                        <div class="reply-section" id="replies-${r.id}">
+                            <div class="existing-replies">${repliesHTML}</div>
+                            <div class="reply-input-wrapper" id="input-wrap-${r.id}">
+                                <textarea class="reply-box" id="input-${r.id}" placeholder="Type your response to ${r.username}..."></textarea>
+                                <button class="send-reply-btn" onclick="sendReply('${r.id}')">
+                                    <i class="fas fa-paper-plane"></i> Send Correspondence
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function deleteReport(id) {
+            if (confirm('Delete this report?')) {
+                let reports = JSON.parse(localStorage.getItem('KRONOS_REPORTS_DB') || '[]');
+                reports = reports.filter(r => r.id != id);
+                localStorage.setItem('KRONOS_REPORTS_DB', JSON.stringify(reports));
+                loadReports();
+            }
+        }
+
+        function toggleReplyBox(id) {
+            const wrap = document.getElementById('input-wrap-' + id);
+            wrap.classList.toggle('active');
+            if(wrap.classList.contains('active')) {
+                document.getElementById('input-' + id).focus();
+            }
+        }
+
+        function sendReply(id) {
+            const input = document.getElementById('input-' + id);
+            const text = input.value.trim();
+            if(!text) return;
+
+            let reports = JSON.parse(localStorage.getItem('KRONOS_REPORTS_DB') || '[]');
+            const idx = reports.findIndex(r => r.id == id);
+            
+            if(idx !== -1) {
+                if(!reports[idx].replies) reports[idx].replies = [];
+                
+                const now = new Date();
+                reports[idx].replies.push({
+                    text: text,
+                    time: now.toLocaleDateString('en-US', { month: 'short', day: '2-digit' }) + ' ' + 
+                          now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+                    admin: 'KRONOS ADMIN'
+                });
+                
+                reports[idx].status = 'Reviewing'; // Auto update status
+                localStorage.setItem('KRONOS_REPORTS_DB', JSON.stringify(reports));
+                input.value = '';
+                loadReports(); // Refresh view
+            }
+        }
+
+        function markAsResolved(id) {
+            let reports = JSON.parse(localStorage.getItem('KRONOS_REPORTS_DB') || '[]');
+            const idx = reports.findIndex(r => r.id == id);
+            if(idx !== -1) {
+                reports[idx].status = 'Resolved';
+                localStorage.setItem('KRONOS_REPORTS_DB', JSON.stringify(reports));
+                loadReports();
+            }
+        }
+
+        function switchSection(section, btn) {
+            console.log('Mainframe: Switching to section — ' + section);
+            
+            // UI Updates
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+            
+            document.querySelectorAll('.mainframe-section').forEach(s => s.classList.remove('active'));
+            const targetSection = document.getElementById('section-' + section);
+            if (targetSection) {
+                targetSection.classList.add('active');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+            
+            // Data Synchronization
+            if (section === 'users') loadUsers();
+            if (section === 'security') loadSecurityLogs();
+            if (section === 'reports') loadReports();
+        }
+
+        authInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') unlock(); });
+    </script>
+</body>
+</html>

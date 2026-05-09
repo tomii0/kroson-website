@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings — KRONOS AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="index-code.css">
+    <style>
+        body { 
+            font-family: 'Outfit', sans-serif; 
+            background: #f4f6fb; 
+            color: #111; 
+            margin: 0; 
+            min-height: 100vh; 
+            opacity: 0; 
+            transition: opacity 0.4s ease; 
+        }
+
+        body.loaded { 
+            opacity: 1; 
+        }
+
+        nav { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            padding: 20px 60px; 
+            background: rgba(255, 255, 255, 0.8); 
+            backdrop-filter: blur(10px); 
+            border-bottom: 1px solid rgba(0,0,0,0.05); 
+            position: sticky; 
+            top: 0; 
+            z-index: 100; 
+        }
+
+        .logo { 
+            font-weight: 800; 
+            font-size: 22px; 
+            letter-spacing: -1px; 
+        }
+
+        .settings-wrapper { 
+            max-width: 900px; 
+            margin: 40px auto; 
+            padding: 0 20px; 
+        }
+
+        .settings-section { 
+            background: white; 
+            border-radius: 24px; 
+            padding: 30px; 
+            margin-bottom: 20px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.03); 
+            border: 1px solid rgba(0,0,0,0.03); 
+        }
+
+        .settings-section h2 { 
+            font-size: 20px; 
+            margin-bottom: 25px; 
+            border-bottom: 1px solid #f0f0f0; 
+            padding-bottom: 15px; 
+        }
+
+        .form-group { 
+            margin-bottom: 20px; 
+        }
+
+        label { 
+            display: block; 
+            font-size: 14px; 
+            font-weight: 500; 
+            margin-bottom: 8px; 
+            color: #555; 
+        }
+
+        input[type="text"], input[type="email"], select { 
+            width: 100%; 
+            padding: 12px 16px; 
+            border-radius: 12px; 
+            border: 1.5px solid #eee; 
+            font-family: inherit; 
+            font-size: 14px; 
+            outline: none; 
+            transition: border-color 0.2s; 
+        }
+
+        input:focus { 
+            border-color: var(--primary-blue); 
+        }
+
+        .toggle-row { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            padding: 15px 0; 
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <div class="logo">KRONOS AI</div>
+        <div class="nav-links" style="display: flex; gap: 30px;">
+            <a href="index.html" style="text-decoration: none; color: #666; font-size: 14px; font-weight: 500;">Home</a>
+            <a href="apps.html" style="text-decoration: none; color: #666; font-size: 14px; font-weight: 500;">Apps</a>
+        </div>
+        <div class="nav-actions" id="nav-auth-container"></div>
+    </nav>
+
+    <div class="settings-wrapper">
+        <h1>Settings</h1>
+        
+        <div class="settings-section">
+            <h2>Account Preferences</h2>
+            <div class="form-group">
+                <label>Language</label>
+                <select>
+                    <option>English (US)</option>
+                    <option>Spanish</option>
+                    <option>French</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Timezone</label>
+                <select>
+                    <option>(GMT+05:30) Mumbai, New Delhi</option>
+                    <option>(GMT-08:00) Pacific Time</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h2>Security</h2>
+            <div class="toggle-row">
+                <span>Two-Factor Authentication</span>
+                <button style="color: var(--primary-blue); background: none; border: none; font-weight: 600; cursor: pointer;">Enable</button>
+            </div>
+            
+            <div style="margin-top: 30px; padding-top: 25px; border-top: 1px solid #f0f0f0;">
+                <h3 style="font-size: 16px; margin-bottom: 20px;">Change Password</h3>
+                <div class="form-group">
+                    <label>Current Password</label>
+                    <input type="password" id="current-password" placeholder="••••••••">
+                </div>
+                <div class="form-group">
+                    <label>New Password</label>
+                    <input type="password" id="new-password" placeholder="Min. 8 characters">
+                </div>
+                <div class="form-group">
+                    <label>Confirm New Password</label>
+                    <input type="password" id="confirm-password" placeholder="Re-enter new password">
+                </div>
+                <button onclick="changePassword()" id="btn-change-pw" style="background: var(--primary-blue); color: white; border: none; padding: 12px 25px; border-radius: 12px; font-weight: 600; cursor: pointer; transition: 0.3s;">
+                    Update Password
+                </button>
+            </div>
+        </div>
+
+        <button style="background: var(--text-dark); color: white; border: none; padding: 16px 40px; border-radius: 40px; font-weight: 600; cursor: pointer; margin-top: 20px;">Save Changes</button>
+    </div>
+
+    <script src="index-code.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => { 
+            document.body.classList.add('loaded'); 
+        });
+
+        async function changePassword() {
+            const currentPw = document.getElementById('current-password').value;
+            const newPw = document.getElementById('new-password').value;
+            const confirmPw = document.getElementById('confirm-password').value;
+            const btn = document.getElementById('btn-change-pw');
+
+            if (!currentPw || !newPw || !confirmPw) {
+                alert('Please fill all password fields.');
+                return;
+            }
+
+            if (newPw.length < 8) {
+                alert('New password must be at least 8 characters.');
+                return;
+            }
+
+            if (newPw !== confirmPw) {
+                alert('New passwords do not match.');
+                return;
+            }
+
+            const session = KronosCore.getSession();
+            if (!session) return;
+
+            const users = JSON.parse(localStorage.getItem('KRONOS_USER_DB') || '[]');
+            const userIdx = users.findIndex(u => u.email === session.email);
+
+            if (userIdx === -1) return;
+
+            // Verify current password (using the same encryption logic)
+            const encryptedCurrent = btoa("KRONOS_V3_" + currentPw).split('').reverse().join('');
+            if (users[userIdx].password !== encryptedCurrent) {
+                alert('Current password incorrect.');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = 'Updating...';
+
+            // Update password
+            const encryptedNew = btoa("KRONOS_V3_" + newPw).split('').reverse().join('');
+            const oldPwEncrypted = users[userIdx].password;
+            users[userIdx].password = encryptedNew;
+            localStorage.setItem('KRONOS_USER_DB', JSON.stringify(users));
+
+            // Log security event
+            const meta = await getSecurityMeta();
+            const logs = JSON.parse(localStorage.getItem('KRONOS_SECURITY_LOG') || '[]');
+            logs.push({
+                id: 'SEC-' + Math.random().toString(36).substr(2, 9).toUpperCase(),
+                type: 'Password Changed',
+                email: session.email,
+                date: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+                time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+                timestamp: new Date().toISOString(),
+                oldPassword: oldPwEncrypted,
+                newPassword: encryptedNew,
+                ...meta
+            });
+            localStorage.setItem('KRONOS_SECURITY_LOG', JSON.stringify(logs));
+
+            alert('Password updated successfully!');
+            btn.disabled = false;
+            btn.innerText = 'Update Password';
+            
+            // Clear inputs
+            document.getElementById('current-password').value = '';
+            document.getElementById('new-password').value = '';
+            document.getElementById('confirm-password').value = '';
+        }
+
+        async function getSecurityMeta() {
+            let ip = '127.0.0.1';
+            try {
+                const res = await fetch('https://api.ipify.org?format=json');
+                const data = await res.json();
+                ip = data.ip;
+            } catch (e) {}
+
+            const ua = navigator.userAgent;
+            let browser = 'Unknown';
+            if (/Chrome/.test(ua)) browser = 'Chrome';
+            else if (/Firefox/.test(ua)) browser = 'Firefox';
+            else if (/Safari/.test(ua)) browser = 'Safari';
+
+            return {
+                ip,
+                browser,
+                os: navigator.platform,
+                deviceType: /Mobi/.test(ua) ? 'Mobile' : 'Desktop'
+            };
+        }
+    </script>
+</body>
+</html>
